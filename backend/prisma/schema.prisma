@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  url      = env("DATABASE_URL")
+  provider = "postgresql"
+}
+
+enum Role {
+  MEMBER
+  MODERATOR
+  ADMIN
+  OWNER
+}
+
+enum ChannelType {
+  TEXT
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  nickname     String   @unique
+  passwordHash String
+  avatarKey    String?
+  createdAt    DateTime @default(now())
+
+  refreshTokens  RefreshToken[]
+  memberships    Member[]
+  messages       Message[]
+  bans           Ban[]
+  invites        Invite[]
+  sentRequests   Friendship[]     @relation("FriendshipRequester")
+  receivedFriend Friendship[]     @relation("FriendshipAddressee")
+  directSent     DirectMessage[]  @relation("DirectSender")
+  directReceived DirectMessage[]  @relation("DirectRecipient")
+  ownedServers   Server[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Server {
+  id        String   @id @default(uuid())
+  name      String
+  ownerId   String
+  createdAt DateTime @default(now())
+
+  owner    User      @relation(fields: [ownerId], references: [id])
+  members  Member[]
+  channels Channel[]
+  invites  Invite[]
+  bans     Ban[]
+}
+
+model Member {
+  userId   String
+  serverId String
+  role     Role     @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@id([userId, serverId])
+  @@index([serverId])
+}
+
+model Channel {
+  id        String      @id @default(uuid())
+  serverId  String
+  name      String
+  type      ChannelType @default(TEXT)
+  createdAt DateTime    @default(now())
+
+  server   Server    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([serverId])
+}
+
+model Message {
+  id        String    @id @default(uuid())
+  channelId String
+  authorId  String
+  content   String
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id])
+
+  @@index([channelId, createdAt(sort: Desc)])
+}
+
+model Invite {
+  code      String    @id
+  serverId  String
+  createdBy String
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  server  Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  creator User   @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([serverId])
+}
+
+model Ban {
+  userId    String
+  serverId  String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@id([userId, serverId])
+}
+
+model Friendship {
+  id          String           @id @default(uuid())
+  requesterId String
+  addresseeId String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId])
+}
+
+model DirectMessage {
+  id          String    @id @default(uuid())
+  senderId    String
+  recipientId String
+  content     String
+  createdAt   DateTime  @default(now())
+  editedAt    DateTime?
+  deletedAt   DateTime?
+
+  sender    User @relation("DirectSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("DirectRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, recipientId, createdAt(sort: Desc)])
+  @@index([recipientId, senderId, createdAt(sort: Desc)])
+}
