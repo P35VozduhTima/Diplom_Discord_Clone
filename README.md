@@ -20,9 +20,11 @@ docker compose up --build
 
 Приложение открывается на `http://localhost` (порт задаётся переменной `HTTP_PORT`). При старте серверная часть применяет миграции базы данных.
 
+Перед запуском в файле `.env` нужно заменить значение `JWT_SECRET` на случайную строку не короче 32 символов, например: `openssl rand -base64 48`. При работе по HTTPS установите `COOKIE_SECURE=true`.
+
 ## Запуск для разработки
 
-Требуется Node.js 22 и PostgreSQL 16.
+Требуется Node.js 22 и PostgreSQL 16. Redis для разработки не обязателен: если переменная `REDIS_URL` не задана, Socket.IO работает в пределах одного процесса.
 
 ```
 cd backend
@@ -41,10 +43,20 @@ npm run dev
 
 Клиентская часть доступна на `http://localhost:5173`, запросы `/api` и `/socket.io` проксируются на серверную часть (порт 3000).
 
+## Аутентификация
+
+- `POST /api/auth/register`, `POST /api/auth/login` возвращают `accessToken` (15 минут) и устанавливают cookie `refresh_token` (7 дней, httpOnly, путь `/api/auth`).
+- `POST /api/auth/refresh` выдаёт новую пару и отзывает старый refresh-токен, `POST /api/auth/logout` отзывает текущий.
+- `GET /api/users/me` возвращает профиль, требует заголовок `Authorization: Bearer <accessToken>`.
+- Подключение к Socket.IO требует токен: `io({ auth: { token } })`. Без токена соединение отклоняется с ошибкой `UNAUTHORIZED`.
+
+Полный список маршрутов и событий: `docs/api-contract.md`.
+
 ## Проверки
 
 ```
 cd backend && npm run lint && npm test && npm run test:e2e
+# проверка Redis-адаптера: TEST_REDIS_URL=redis://localhost:6379 npm run test:e2e
 cd frontend && npm run lint && npm test && npm run build
 ./scripts/check-events.sh
 ```

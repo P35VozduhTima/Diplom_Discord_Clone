@@ -1,10 +1,13 @@
 import { Outlet } from 'react-router-dom';
+import { logout } from '@/api/auth';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/status-dot';
 import { useServerStatus } from '@/hooks/useServerStatus';
+import { useAuthStore } from '@/stores/auth';
 
 export default function AppLayout() {
   const { api, realtime } = useServerStatus();
+  const user = useAuthStore((state) => state.user);
 
   return (
     <div className="flex h-full">
@@ -22,6 +25,12 @@ export default function AppLayout() {
         </header>
         <p className="p-4 text-sm text-slate-500">Серверов пока нет.</p>
         <footer className="mt-auto flex flex-col gap-1 border-t border-slate-200 p-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-medium">{user?.nickname}</span>
+            <Button variant="ghost" size="sm" onClick={() => void logout()}>
+              Выйти
+            </Button>
+          </div>
           <StatusDot ok={api} label={api ? 'Сервер доступен' : 'Сервер недоступен'} />
           <StatusDot ok={realtime} label={realtime ? 'Соединение установлено' : 'Нет соединения'} />
         </footer>

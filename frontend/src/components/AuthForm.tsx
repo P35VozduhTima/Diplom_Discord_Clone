@@ -12,6 +12,8 @@ interface AuthFormProps {
   switchLabel: string;
   switchTo: string;
   passwordAutocomplete: 'current-password' | 'new-password';
+  pending?: boolean;
+  error?: string;
   onSubmit: (nickname: string, password: string) => void;
 }
 
@@ -22,6 +24,8 @@ export function AuthForm({
   switchLabel,
   switchTo,
   passwordAutocomplete,
+  pending = false,
+  error,
   onSubmit,
 }: AuthFormProps) {
   const [nickname, setNickname] = useState('');
@@ -63,7 +67,14 @@ export function AuthForm({
         />
         {errors.password && <p className="text-xs text-red-600">{errors.password}</p>}
       </div>
-      <Button type="submit">{submitLabel}</Button>
+      {error && (
+        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <Button type="submit" disabled={pending}>
+        {submitLabel}
+      </Button>
       <p className="text-center text-sm text-slate-600">
         {switchText}{' '}
         <Link to={switchTo} className="text-indigo-600 hover:underline">
